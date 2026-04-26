@@ -1,6 +1,13 @@
 import { eq } from "drizzle-orm";
 import { drizzle } from "drizzle-orm/mysql2";
-import { InsertUser, users } from "../drizzle/schema";
+import { 
+  InsertUser, users, 
+  admins, InsertAdmin, 
+  registeredUsers, InsertRegisteredUser, 
+  subscriptionCodes, InsertSubscriptionCode, 
+  subscriptions, InsertSubscription, 
+  auditLogs, InsertAuditLog 
+} from "../drizzle/schema";
 import { ENV } from './_core/env';
 
 let _db: ReturnType<typeof drizzle> | null = null;
@@ -89,4 +96,133 @@ export async function getUserByOpenId(openId: string) {
   return result.length > 0 ? result[0] : undefined;
 }
 
-// TODO: add feature queries here as your schema grows.
+// ═══════════════════════════════════════════════════════
+// ADMIN FUNCTIONS
+// ═══════════════════════════════════════════════════════
+
+export async function createAdmin(data: InsertAdmin) {
+  const db = await getDb();
+  if (!db) throw new Error("Database not available");
+  const result = await db.insert(admins).values(data);
+  return result;
+}
+
+export async function getAdminByUsername(username: string) {
+  const db = await getDb();
+  if (!db) return undefined;
+  const result = await db.select().from(admins).where(eq(admins.username, username)).limit(1);
+  return result.length > 0 ? result[0] : undefined;
+}
+
+export async function updateAdminLastLogin(adminId: number) {
+  const db = await getDb();
+  if (!db) return;
+  await db.update(admins).set({ lastLogin: new Date() }).where(eq(admins.id, adminId));
+}
+
+// ═══════════════════════════════════════════════════════
+// REGISTERED USER FUNCTIONS
+// ═══════════════════════════════════════════════════════
+
+export async function createRegisteredUser(data: InsertRegisteredUser) {
+  const db = await getDb();
+  if (!db) throw new Error("Database not available");
+  const result = await db.insert(registeredUsers).values(data);
+  return result;
+}
+
+export async function getRegisteredUserByToken(token: string) {
+  const db = await getDb();
+  if (!db) return undefined;
+  const result = await db.select().from(registeredUsers).where(eq(registeredUsers.userToken, token)).limit(1);
+  return result.length > 0 ? result[0] : undefined;
+}
+
+export async function getAllRegisteredUsers() {
+  const db = await getDb();
+  if (!db) return [];
+  return await db.select().from(registeredUsers);
+}
+
+export async function toggleUserActive(userId: number, isActive: boolean) {
+  const db = await getDb();
+  if (!db) return;
+  await db.update(registeredUsers).set({ isActive }).where(eq(registeredUsers.id, userId));
+}
+
+// ═══════════════════════════════════════════════════════
+// SUBSCRIPTION CODE FUNCTIONS
+// ═══════════════════════════════════════════════════════
+
+export async function createSubscriptionCode(data: InsertSubscriptionCode) {
+  const db = await getDb();
+  if (!db) throw new Error("Database not available");
+  const result = await db.insert(subscriptionCodes).values(data);
+  return result;
+}
+
+export async function getSubscriptionCodeByCode(code: string) {
+  const db = await getDb();
+  if (!db) return undefined;
+  const result = await db.select().from(subscriptionCodes).where(eq(subscriptionCodes.code, code)).limit(1);
+  return result.length > 0 ? result[0] : undefined;
+}
+
+export async function markCodeAsUsed(codeId: number, userId: number) {
+  const db = await getDb();
+  if (!db) return;
+  await db.update(subscriptionCodes)
+    .set({ isUsed: true, usedBy: userId, usedAt: new Date() })
+    .where(eq(subscriptionCodes.id, codeId));
+}
+
+export async function getAllSubscriptionCodes() {
+  const db = await getDb();
+  if (!db) return [];
+  return await db.select().from(subscriptionCodes);
+}
+
+// ═══════════════════════════════════════════════════════
+// SUBSCRIPTION FUNCTIONS
+// ═══════════════════════════════════════════════════════
+
+export async function createSubscription(data: InsertSubscription) {
+  const db = await getDb();
+  if (!db) throw new Error("Database not available");
+  const result = await db.insert(subscriptions).values(data);
+  return result;
+}
+
+export async function getUserSubscription(userId: number) {
+  const db = await getDb();
+  if (!db) return undefined;
+  const result = await db.select().from(subscriptions)
+    .where(eq(subscriptions.userId, userId))
+    .limit(1);
+  return result.length > 0 ? result[0] : undefined;
+}
+
+export async function getAllSubscriptions() {
+  const db = await getDb();
+  if (!db) return [];
+  return await db.select().from(subscriptions);
+}
+
+// ═══════════════════════════════════════════════════════
+// AUDIT LOG FUNCTIONS
+// ═══════════════════════════════════════════════════════
+
+export async function createAuditLog(data: InsertAuditLog) {
+  const db = await getDb();
+  if (!db) return;
+  await db.insert(auditLogs).values(data);
+}
+
+export async function getAuditLogs(adminId?: number) {
+  const db = await getDb();
+  if (!db) return [];
+  if (adminId) {
+    return await db.select().from(auditLogs).where(eq(auditLogs.adminId, adminId));
+  }
+  return await db.select().from(auditLogs);
+}
